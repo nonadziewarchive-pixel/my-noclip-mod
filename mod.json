@@ -1,17 +1,26 @@
 {
-	"geode": "$GEODE_VERSION",
-	"gd": {
-		"win": "2.2081",
-		"android": "2.2081",
-		"mac": "2.2081",
-		"ios": "2.2081"
-	},
-	"id": "$MOD_ID",
-	"name": "$MOD_NAME",
-	"version": "$MOD_VERSION",
-	"developer": "$MOD_DEVELOPER",
-	"description": "$MOD_DESCRIPTION",
-	"dependencies": {
-		"geode.node-ids": ">=v1.23.3"
-	}
+    "geode": "5.0.0",
+    "gd": {
+        "win": "2.2091",
+        "android": "2.2091",
+        "mac": "2.2091",
+        "ios": "2.2091"
+    },
+    "id": "superclusterph.noclip-ui",
+    "name": "Noclip UI",
+    "version": "v1.0.0",
+    "developer": "SuperclusterPH",
+    "description": "noclip ui mod",
+    "settings": {
+        "noclip-enabled": {
+            "type": "bool",
+            "name": "Enable Noclip",
+            "default": true
+        },
+        "noclip-key": {
+            "type": "keybind",
+            "name": "Toggle Noclip Key",
+            "default": "N"
+        }
+    }
 }
