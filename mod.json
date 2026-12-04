@@ -16,11 +16,6 @@
             "type": "bool",
             "name": "Enable Noclip",
             "default": true
-        },
-        "noclip-key": {
-            "type": "keybind",
-            "name": "Toggle Noclip Key",
-            "default": "N"
         }
     }
 }
