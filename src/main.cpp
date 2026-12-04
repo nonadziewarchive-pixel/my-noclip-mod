@@ -1,100 +1,122 @@
-/**
- * Include the Geode headers.
- */
 #include <Geode/Geode.hpp>
+#include <Geode/modify/PlayLayer.hpp>
+#include <Geode/modify/PauseLayer.hpp>
 
-/**
- * Brings cocos2d and all Geode namespaces to the current scope.
- */
 using namespace geode::prelude;
 
-/**
- * `$modify` lets you extend and modify GD's classes.
- * To hook a function in Geode, simply $modify the class
- * and write a new function definition with the signature of
- * the function you want to hook.
- *
- * Here we use the overloaded `$modify` macro to set our own class name,
- * so that we can use it for button callbacks.
- *
- * Notice the header being included, you *must* include the header for
- * the class you are modifying, or you will get a compile error.
- *
- * Another way you could do this is like this:
- *
- * struct MyMenuLayer : Modify<MyMenuLayer, MenuLayer> {};
- */
-#include <Geode/modify/MenuLayer.hpp>
-class $modify(MyMenuLayer, MenuLayer) {
-	/**
-	 * Typically classes in GD are initialized using the `init` function, (though not always!),
-	 * so here we use it to add our own button to the bottom menu.
-	 *
-	 * Note that for all hooks, your signature has to *match exactly*,
-	 * `void init()` would not place a hook!
-	*/
-	bool init() {
-		/**
-		 * We call the original init function so that the
-		 * original class is properly initialized.
-		 */
-		if (!MenuLayer::init()) {
-			return false;
-		}
+// 1. Noclip Hook
+class $modify(NoclipPlayLayer, PlayLayer) {
+    void destroyPlayer(PlayerObject* player, GameObject* object) {
+        if (object == m_anticheatSpike) {
+            return PlayLayer::destroyPlayer(player, object);
+        }
 
-		/**
-		 * You can use methods from the `geode::log` namespace to log messages to the console,
-		 * being useful for debugging and such. See this page for more info about logging:
-		 * https://docs.geode-sdk.org/tutorials/logging
-		*/
-		log::debug("Hello from my MenuLayer::init hook! This layer has {} children.", this->getChildrenCount());
+        if (Mod::get()->getSettingValue<bool>("noclip-enabled")) {
+            return;
+        }
 
-		/**
-		 * See this page for more info about buttons
-		 * https://docs.geode-sdk.org/tutorials/buttons
-		*/
-		auto myButton = CCMenuItemSpriteExtra::create(
-			CCSprite::createWithSpriteFrameName("GJ_likeBtn_001.png"),
-			this,
-			/**
-			 * Here we use the name we set earlier for our modify class.
-			*/
-			menu_selector(MyMenuLayer::onMyButton)
-		);
+        PlayLayer::destroyPlayer(player, object);
+    }
+};
 
-		/**
-		 * Here we access the `bottom-menu` node by its ID, and add our button to it.
-		 * Node IDs are a Geode feature, see this page for more info about it:
-		 * https://docs.geode-sdk.org/tutorials/nodetree
-		*/
-		auto menu = this->getChildByID("bottom-menu");
-		menu->addChild(myButton);
+// 2. Simple Popup UI for your Mod Menu
+class NoclipPopup : public geode::Popup<> {
+protected:
+    CCMenuItemToggler* m_toggle = nullptr;
 
-		/**
-		 * The `_spr` string literal operator just prefixes the string with
-		 * your mod id followed by a slash. This is good practice for setting your own node ids.
-		*/
-		myButton->setID("my-button"_spr);
+    bool setup() override {
+        this->setTitle("Noclip Mod");
 
-		/**
-		 * We update the layout of the menu to ensure that our button is properly placed.
-		 * This is yet another Geode feature, see this page for more info about it:
-		 * https://docs.geode-sdk.org/tutorials/layouts
-		*/
-		menu->updateLayout();
+        auto winSize = m_mainLayer->getContentSize();
 
-		/**
-		 * We return `true` to indicate that the class was properly initialized.
-		 */
-		return true;
-	}
+        auto label = CCLabelBMFont::create("Enable Noclip", "bigFont.fnt");
+        label->setScale(0.55f);
+        label->setPosition({winSize.width / 2.f - 25.f, winSize.height / 2.f});
+        m_mainLayer->addChild(label);
 
-	/**
-	 * This is the callback function for the button we created earlier.
-	 * The signature for button callbacks must always be the same,
-	 * return type `void` and taking a `CCObject*`.
-	*/
-	void onMyButton(CCObject*) {
-		FLAlertLayer::create("Geode", "Hello from my custom mod!", "OK")->show();
-	}
+        m_toggle = CCMenuItemToggler::createWithStandardSprites(
+            this,
+            menu_selector(NoclipPopup::onToggle),
+            0.8f
+        );
+        m_toggle->toggle(Mod::get()->getSettingValue<bool>("noclip-enabled"));
+        m_toggle->setPosition({winSize.width / 2.f + 75.f, winSize.height / 2.f});
+
+        auto menu = CCMenu::create();
+        menu->setPosition({0.f, 0.f});
+        menu->addChild(m_toggle);
+        m_mainLayer->addChild(menu);
+
+        return true;
+    }
+
+    void onToggle(CCObject* sender) {
+        bool newState = !Mod::get()->getSettingValue<bool>("noclip-enabled");
+        Mod::get()->setSettingValue("noclip-enabled", newState);
+    }
+
+public:
+    static NoclipPopup* create() {
+        auto ret = new NoclipPopup();
+        if (ret && ret->initAnchored(260.f, 150.f)) {
+            ret->autorelease();
+            return ret;
+        }
+        CC_SAFE_DELETE(ret);
+        return nullptr;
+    }
+};
+
+// 3. Pause Menu UI & Toggle Hook
+class $modify(NoclipPauseLayer, PauseLayer) {
+    void customSetup() {
+        PauseLayer::customSetup();
+
+        auto winSize = CCDirector::sharedDirector()->getWinSize();
+
+        // Create a menu on the left side of the Pause Menu
+        auto menu = CCMenu::create();
+        menu->setID("noclip-pause-menu"_spr);
+        menu->setPosition({45.f, winSize.height - 45.f});
+        this->addChild(menu);
+
+        // Quick Toggle Checkbox directly in the Pause Menu
+        auto toggler = CCMenuItemToggler::createWithStandardSprites(
+            this,
+            menu_selector(NoclipPauseLayer::onPauseToggle),
+            0.75f
+        );
+        toggler->toggle(Mod::get()->getSettingValue<bool>("noclip-enabled"));
+        toggler->setPosition({0.f, 0.f});
+        menu->addChild(toggler);
+
+        auto label = CCLabelBMFont::create("Noclip", "bigFont.fnt");
+        label->setScale(0.35f);
+        label->setPosition({45.f, winSize.height - 68.f});
+        this->addChild(label);
+
+        // Button to open the full Mod UI Popup
+        auto uiSprite = CircleButtonSprite::createWithSpriteFrameName(
+            "GJ_optionsBtn02_001.png",
+            1.f,
+            CircleBaseColor::Green,
+            CircleBaseSize::Small
+        );
+        auto uiBtn = CCMenuItemSpriteExtra::create(
+            uiSprite,
+            this,
+            menu_selector(NoclipPauseLayer::onOpenUI)
+        );
+        uiBtn->setPosition({0.f, -48.f});
+        menu->addChild(uiBtn);
+    }
+
+    void onPauseToggle(CCObject* sender) {
+        bool newState = !Mod::get()->getSettingValue<bool>("noclip-enabled");
+        Mod::get()->setSettingValue("noclip-enabled", newState);
+    }
+
+    void onOpenUI(CCObject* sender) {
+        NoclipPopup::create()->show();
+    }
 };
