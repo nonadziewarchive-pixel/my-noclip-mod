@@ -1,33 +1,30 @@
+
 name: Build Geode Mod
 
 on:
   push:
     branches: [ main ]
-  pull_request:
-    branches: [ main ]
   workflow_dispatch:
 
 jobs:
   build:
-    name: Build (${{ matrix.target }})
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        target: [Android64, Android32]
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Build Geode mod
+      - name: Build Android64 Mod
         id: build
-        uses: geode-sdk/build-geode-mod-docker@main
+        uses: geode-sdk/build-geode-mod@main
         with:
-          target: ${{ matrix.target }}
+          target: Android64
+          sdk: latest
+          build-config: Release
 
-      - name: Upload .geode artifact
+      - name: Upload Geode File
         uses: actions/upload-artifact@v4
         with:
-          name: superclusterph.noclip-ui-${{ matrix.target }}
-          path: ${{ steps.build.outputs.build-output }}
+          name: Geode-Android64
+          path: ${{ steps.build.outputs.build-output }}/*.geode
+          if-no-files-found: error
