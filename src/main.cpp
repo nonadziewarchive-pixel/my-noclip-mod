@@ -19,13 +19,17 @@ class $modify(NoclipPlayLayer, PlayLayer) {
     }
 };
 
-// 2. Simple Popup UI for your Mod Menu
-class NoclipPopup : public geode::Popup<> {
+// 2. Geode v5 Popup UI
+class NoclipPopup : public geode::Popup {
 protected:
     CCMenuItemToggler* m_toggle = nullptr;
 
-    bool setup() override {
-        this->setTitle("Noclip Mod");
+    bool init() {
+        if (!Popup::init(260.f, 150.f)) {
+            return false;
+        }
+
+        this->setTitle("Noclip UI");
 
         auto winSize = m_mainLayer->getContentSize();
 
@@ -58,7 +62,7 @@ protected:
 public:
     static NoclipPopup* create() {
         auto ret = new NoclipPopup();
-        if (ret && ret->initAnchored(260.f, 150.f)) {
+        if (ret && ret->init()) {
             ret->autorelease();
             return ret;
         }
@@ -67,20 +71,18 @@ public:
     }
 };
 
-// 3. Pause Menu UI & Toggle Hook
+// 3. Pause Menu Toggle & UI Button
 class $modify(NoclipPauseLayer, PauseLayer) {
     void customSetup() {
         PauseLayer::customSetup();
 
         auto winSize = CCDirector::sharedDirector()->getWinSize();
 
-        // Create a menu on the left side of the Pause Menu
         auto menu = CCMenu::create();
         menu->setID("noclip-pause-menu"_spr);
         menu->setPosition({45.f, winSize.height - 45.f});
         this->addChild(menu);
 
-        // Quick Toggle Checkbox directly in the Pause Menu
         auto toggler = CCMenuItemToggler::createWithStandardSprites(
             this,
             menu_selector(NoclipPauseLayer::onPauseToggle),
@@ -95,7 +97,6 @@ class $modify(NoclipPauseLayer, PauseLayer) {
         label->setPosition({45.f, winSize.height - 68.f});
         this->addChild(label);
 
-        // Button to open the full Mod UI Popup
         auto uiSprite = CircleButtonSprite::createWithSpriteFrameName(
             "GJ_optionsBtn02_001.png",
             1.f,
