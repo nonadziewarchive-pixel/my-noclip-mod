@@ -1,3 +1,4 @@
+
 name: Build Geode Mod
 
 on:
@@ -25,6 +26,7 @@ jobs:
         uses: geode-sdk/build-geode-mod@main
         with:
           target: ${{ matrix.target }}
+          ndk: r27c
 
       - name: Upload .geode artifact
         uses: actions/upload-artifact@v4
