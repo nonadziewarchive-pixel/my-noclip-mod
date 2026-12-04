@@ -8,12 +8,11 @@
 using namespace geode::prelude;
 
 // ==========================================
-// 1. NOCLIP FUNCTIONALITY
+// NOCLIP
 // ==========================================
 
 class $modify(NoclipPlayLayer, PlayLayer) {
     void destroyPlayer(PlayerObject* player, GameObject* object) {
-
         if (object == m_anticheatSpike) {
             return PlayLayer::destroyPlayer(player, object);
         }
@@ -27,19 +26,16 @@ class $modify(NoclipPlayLayer, PlayLayer) {
 };
 
 // ==========================================
-// 2. SETTINGS POPUP
+// POPUP
 // ==========================================
 
 class NoclipPopup : public geode::Popup {
 protected:
-    CCMenuItemToggler* m_toggle = nullptr;
-
     bool init() {
-        if (!Popup::init(260.f, 150.f)) {
+        if (!Popup::init(260.f, 150.f))
             return false;
-        }
 
-        this->setTitle("Noclip UI");
+        setTitle("Noclip UI");
 
         auto size = m_mainLayer->getContentSize();
 
@@ -56,24 +52,24 @@ protected:
 
         m_mainLayer->addChild(label);
 
-        m_toggle = CCMenuItemToggler::createWithStandardSprites(
+        auto toggle = CCMenuItemToggler::createWithStandardSprites(
             this,
             menu_selector(NoclipPopup::onToggle),
             0.8f
         );
 
-        m_toggle->toggle(
+        toggle->toggle(
             Mod::get()->getSettingValue<bool>("noclip-enabled")
         );
 
-        m_toggle->setPosition({
+        toggle->setPosition({
             size.width / 2.f + 75.f,
             size.height / 2.f
         });
 
         auto menu = CCMenu::create();
         menu->setPosition({0.f, 0.f});
-        menu->addChild(m_toggle);
+        menu->addChild(toggle);
 
         m_mainLayer->addChild(menu);
 
@@ -103,7 +99,7 @@ public:
 };
 
 // ==========================================
-// 3. BUTTON OVERLAP DETECTION
+// OVERLAP DETECTION
 // ==========================================
 
 bool rectanglesOverlap(
@@ -122,9 +118,8 @@ bool hasOverlappingButton(
     float x, float y,
     float w, float h
 ) {
-    if (!node || node == ignoredMenu) {
+    if (!node || node == ignoredMenu)
         return false;
-    }
 
     auto item = typeinfo_cast<CCMenuItem*>(node);
 
@@ -140,7 +135,6 @@ bool hasOverlappingButton(
 
         float bx = std::min(p1.x, p2.x);
         float by = std::min(p1.y, p2.y);
-
         float bw = std::abs(p2.x - p1.x);
         float bh = std::abs(p2.y - p1.y);
 
@@ -152,21 +146,10 @@ bool hasOverlappingButton(
         }
     }
 
-    auto children = node->getChildren();
-
-    if (!children) {
-        return false;
-    }
-
-    CCObject* obj;
-
-    CCARRAY_FOREACH(children, obj) {
-        auto child = static_cast<CCNode*>(obj);
-
+    // Geode 5+: use getChildrenExt()
+    for (auto child : node->getChildrenExt()) {
         if (hasOverlappingButton(
-            child,
-            ignoredMenu,
-            x, y, w, h
+            child, ignoredMenu, x, y, w, h
         )) {
             return true;
         }
@@ -176,30 +159,34 @@ bool hasOverlappingButton(
 }
 
 // ==========================================
-// 4. PAUSE MENU UI
+// PAUSE LAYER
 // ==========================================
 
 class $modify(NoclipPauseLayer, PauseLayer) {
-    CCMenu* m_noclipMenu = nullptr;
+
+    // Geode-compatible custom fields
+    struct Fields {
+        CCMenu* noclipMenu = nullptr;
+    };
 
     void customSetup() {
         PauseLayer::customSetup();
 
         auto winSize = CCDirector::sharedDirector()->getWinSize();
 
-        // Main control menu
-        m_noclipMenu = CCMenu::create();
+        auto menu = CCMenu::create();
+        menu->setID("noclip-pause-menu"_spr);
 
-        m_noclipMenu->setID("noclip-pause-menu"_spr);
-
-        m_noclipMenu->setPosition({
+        menu->setPosition({
             winSize.width / 2.f - 160.f,
             winSize.height / 2.f + 55.f
         });
 
-        this->addChild(m_noclipMenu);
+        this->addChild(menu);
 
-        // Noclip toggle
+        m_fields->noclipMenu = menu;
+
+        // Toggle
         auto toggler = CCMenuItemToggler::createWithStandardSprites(
             this,
             menu_selector(NoclipPauseLayer::onPauseToggle),
@@ -211,10 +198,9 @@ class $modify(NoclipPauseLayer, PauseLayer) {
         );
 
         toggler->setPosition({0.f, 0.f});
+        menu->addChild(toggler);
 
-        m_noclipMenu->addChild(toggler);
-
-        // Noclip label
+        // Label
         auto label = CCLabelBMFont::create(
             "NOCLIP",
             "bigFont.fnt"
@@ -223,9 +209,9 @@ class $modify(NoclipPauseLayer, PauseLayer) {
         label->setScale(0.4f);
         label->setPosition({48.f, 0.f});
 
-        m_noclipMenu->addChild(label);
+        menu->addChild(label);
 
-        // Settings button
+        // Settings
         auto sprite = CircleButtonSprite::createWithSpriteFrameName(
             "GJ_optionsBtn02_001.png",
             1.f,
@@ -240,10 +226,9 @@ class $modify(NoclipPauseLayer, PauseLayer) {
         );
 
         settings->setPosition({145.f, 0.f});
+        menu->addChild(settings);
 
-        m_noclipMenu->addChild(settings);
-
-        // Wait for other mods to create their buttons
+        // Wait for other mods
         this->scheduleOnce(
             schedule_selector(
                 NoclipPauseLayer::adjustNoclipPosition
@@ -253,21 +238,20 @@ class $modify(NoclipPauseLayer, PauseLayer) {
     }
 
     // ======================================
-    // 5. AUTOMATIC POSITION ADJUSTMENT
+    // AUTOMATIC BUTTON POSITIONING
     // ======================================
 
     void adjustNoclipPosition(float dt) {
-        if (!m_noclipMenu) {
+        auto menu = m_fields->noclipMenu;
+
+        if (!menu)
             return;
-        }
 
-        auto pos = m_noclipMenu->getPosition();
+        auto pos = menu->getPosition();
 
-        // Approximate bounds of the entire control row
-        float width = 200.f;
-        float height = 60.f;
+        constexpr float width = 200.f;
+        constexpr float height = 60.f;
 
-        // Move downward until no button overlaps
         while (true) {
             auto p1 = this->convertToWorldSpace(
                 ccp(pos.x - 25.f, pos.y - 30.f)
@@ -286,31 +270,29 @@ class $modify(NoclipPauseLayer, PauseLayer) {
 
             bool collision = hasOverlappingButton(
                 this,
-                m_noclipMenu,
+                menu,
                 left,
                 bottom,
                 w,
                 h
             );
 
-            if (!collision) {
+            if (!collision)
                 break;
-            }
 
             pos.y -= 55.f;
 
-            // Prevent the controls from going off-screen
             if (pos.y < 65.f) {
                 pos.y = 65.f;
                 break;
             }
 
-            m_noclipMenu->setPosition(pos);
+            menu->setPosition(pos);
         }
     }
 
     // ======================================
-    // 6. BUTTON CALLBACKS
+    // CALLBACKS
     // ======================================
 
     void onPauseToggle(CCObject*) {
